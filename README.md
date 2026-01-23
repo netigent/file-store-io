@@ -9,10 +9,10 @@ In terms of using the Library the following should get you up and running quickl
 
 # Version Changes
 **1.4.2** 
-Added MimeType helper for svg = image/svg+xml
+Added MimeType helper for svg = image/svg+xml (see changes in 1.4.0)
 
 **1.4.1** 
-Bug fix on absolute paths in FileSystem storage
+Bug fix on absolute paths in FileSystem storage (see changes in 1.4.0)
 
 **1.4.0** 
 The following methods have been marked Obsolete
@@ -39,9 +39,9 @@ using (var dataStream = new MemoryStream())
 ```
 
 Relabel of data types, to align the system and make more sense from implementation.
-FileObjectModel becomes FileOutput (simple file output, aimed at sending content to a client)
-InternalFileModel becomes FileStoreItem (full record from the FileStoreIndex table)
-Finally internal in the FileStoreIndex table, it now uses Folder, to indicate the Files location.
+*FileObjectModel* becomes *FileOutput* (this is a simple file output, aimed at sending content to a client)
+*InternalFileModel* becomes *FileStoreItem* (this is the full record from the FileStoreIndex table)
+Finally internal in the FileStoreIndex table, it now uses column *Folder*, to indicate the Files location (PathTags is deprecated and remains for reference).
 
 **1.3.0** Added support for relocating files to new storage locations (folders/paths) within the underlying provider.
 ```
