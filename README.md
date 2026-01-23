@@ -1,210 +1,109 @@
+﻿
 # FileStoreIOClient
-A generic layer to allow the saving and loading of file from configurable stores using a uniqueFileRef with prefix code for detection in your code, supports UNC, Database, Box and AWS S3 Buckets.
 
-# How to use
-Initially thanks for considering using this library - we hope that it gives you some benefits.
-In terms of using the Library the following should get you up and running quickly
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![NuGet](https://img.shields.io/nuget/v/Netigent.Utils.FileStoreIO.svg?logo=nuget)](https://www.nuget.org/packages/Netigent.Utils.FileStoreIO/)
+[![GitHub stars](https://img.shields.io/github/stars/netigent/file-store-io.svg?style=social&label=Star)](https://github.com/netigent/file-store-io)
 
-**Database** The library will autocreate and upgrade filestore table {schema}.[FileStoreIndex]. You can then manually remove column no longer used [FileType], [MainGroup] ,[SubGroup] from [FileStoreIndex] if you want - they're longer used!
+A generic layer to allow the saving and loading of files from configurable stores using a unique `fileRef` with prefix code for detection in your code.  
+Supports **UNC** (FileSystem), **Database**, **Box**, and **AWS S3** Buckets.
 
-# Version Changes
-**1.4.2** 
-Added MimeType helper for svg = image/svg+xml (see changes in 1.4.0)
+## License
 
-**1.4.1** 
-Bug fix on absolute paths in FileSystem storage (see changes in 1.4.0)
+This library is licensed under the **Apache License 2.0**.
 
-**1.4.0** 
-The following methods have been marked Obsolete
+- **Full commercial use** is allowed (including in closed-source products, SaaS, or sold software — no royalties or source-sharing required).
+- **Explicit patent grant** from contributors for any patents necessarily infringed by their contributions.
+- **Strong disclaimers**: Provided **"AS IS"**, **WITHOUT WARRANTIES** of any kind (express or implied). **Use at your own risk** — no liability for any damages.
+- Full license text: [LICENSE](LICENSE) (in the repository root).
 
+Contributions you make are automatically licensed under the same Apache 2.0 terms.
+
+## How to Use
+
+Thanks for considering this library — we hope it saves you time and simplifies file handling!
+
+The library supports multiple storage providers (Database, FileSystem/UNC, Box, AWS S3) and uses a consistent `fileRef` (e.g., `_$uniqueid`) for all operations.
+
+### Database Notes
+The library auto-creates and upgrades the `FileStoreIndex` table in the specified schema.  
+You can safely drop unused legacy columns: `[FileType]`, `[MainGroup]`, `[SubGroup]`, `[PathTags]` — they are no longer used.
+
+### Quick Start
+Direct Usage (keeping last 3 versions)
+
+```csharp
+// Example configuration objects (use your real values!)
+var myBoxConfig = new BoxConfig { /* ... your Box settings ... */ };
+var myS3Config  = new S3Config  { /* ... your S3 settings ... */ };
+var myFsConfig  = new FileSystemConfig { RootFolder = @"C:\temp\Files\", StoreFileAsUniqueRef = false };
+
+var fileStoreIOClient = new FileStoreIOClient(
+    appPrefix: "MyApp",
+    databaseConnection: "Server=.;Database=myDb;Trusted_Connection=True;",
+    maxVersions: 3,
+    dbSchema: "filestore",
+    defaultFileStore: FileStorageProvider.FileSystem,  // or S3, Database, Box
+    boxConfig: myBoxConfig,
+    s3Config: myS3Config,
+    fileSystemConfig: myFsConfig);
+
+// Example: Get a file by ref
+var file = await fileStoreIOClient.File_GetAsyncV2("_$23fe627c5a5b410aa6017db308b71077");
 ```
- List<InternalFileModel> Files_GetAllV2(string[] pathTags, bool recursiveSearch = false)
- List<InternalFileModel> Files_GetAllV2(string relationalFilePathAndName, bool recursiveSearch = false)
- ```
-Instead you should move to, these new methods provide clearer functionality to the intent.
-```
-List<FileStoreItem> Files_GetByFolder(string folderPath, bool includeSubFolders = false)
-List<FileStoreItem> Files_GetByFileAndFolder(string folderPath, bool includeSubFolders, string fileToFind, bool exactFileMatch)
-```
 
-Removed Microsoft.AspNetCore.Http.Features - this has also meant removal of the Upsert methods for IFormFile, instead extract and use the byte[] directly e.g.
-```
-IFormFile myFile = [from HttpRequest]
+## Using Dependency Injection (recommended for ASP.NET Core)
+appSettings.json example (keeping last 5 versions)
 
-using (var dataStream = new MemoryStream())
-{
-    await file.CopyToAsync(dataStream);
-	string fileRef = fileStoreIOClient.File_UpsertAsyncV2("HT/Training/myprocedures.pdf", dataStream.toArray());
+```json
+"FileStoreIO": {
+  "Database": "Server=.;Database=myDatabase;UID=mySa;PWD=myPassword;",
+  "AppPrefix": "MyAppToScopeTo",
+  "FilePrefix": "_$",
+  "DatabaseSchema": "filestore",
+  "MaxVersions": 5,
+  "DefaultStorage": "S3",
+  "S3": {
+    "AccessKey": "ExampleAccessKey",
+    "SecretKey": "mysecretkeyinhere+",
+    "Region": "us-west-2",
+    "BucketName": "my-example-bucket-name"
+  },
+  "Box": {
+    "EnterpriseID": "123456789",
+    "AutoCreateRoot": false,
+    "TimeoutInMins": 15,
+    "BoxAppSettings": {
+      "ClientID": "exampleid12345",
+      "ClientSecret": "examplesecret12345",
+      "AppAuth": {
+        "Passphrase": "examplepassphrase12345",
+        "PrivateKey": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nEXAMPLEEXAMPLEEXAMPLE\n-----END ENCRYPTED PRIVATE KEY-----\n",
+        "PublicKeyID": "abc1234"
+      }
+    }
+  },
+  "FileSystem": {
+    "RootFolder": "c:\\temp\\files\\",
+    "StoreFileAsUniqueRef": false
+  }
 }
 ```
 
-Relabel of data types, to align the system and make more sense from implementation.
-*FileObjectModel* becomes *FileOutput* (this is a simple file output, aimed at sending content to a client)
-*InternalFileModel* becomes *FileStoreItem* (this is the full record from the FileStoreIndex table)
-Finally internal in the FileStoreIndex table, it now uses column *Folder*, to indicate the Files location (PathTags is deprecated and remains for reference).
+### Registering in Startup.cs
 
-**1.3.0** Added support for relocating files to new storage locations (folders/paths) within the underlying provider.
-```
-Task<ResultModel> File_MoveAsync(string fileRef, string[] pathTags);
-Task<ResultModel> File_MoveAsync(string fileRef, string relationalFilePathAndName);
-```
-
-**1.2.1** Bug fix Subfile, gets replaced by single Parent. RecursiveSearch = false is now default, if you want a list of all files, including subFolders then set as true.
-```
-Files_GetAllV2(string[] pathTags, bool recursiveSearch = false);
-Files_GetAllV2(string relationalFilePathAndName, bool recursiveSearch = false);
-```
-**1.2.0** Recursive flag has been added to Files_GetAllV2. Obsolete legacy methods have been removed.
-
-**1.1.7** Bug fix for AppPrefix setting not populating correctly. Upgraded .net to 8.0 LTS support and various internal package upgrades.
-
-**1.1.6** Database Migration update, include AppPrefix into PathTags column, if you implemented v1.1.5 and are using AppPrefix and your files have 'disappeared', then run (this will apply update to ensure files show again)
-```
-UPDATE {schema}.[FileStoreIndex] SET PathTags = '{AppPrefix}/' + PathTags WHERE PathTags NOT LIKE '{AppPrefix}%'
-```
-
-**1.1.5** Readme updates and stablization updates.
-
-**1.1.4** Internal database upgrade.
-
-**1.1.3** Added this Readme.md into package
-
-**1.1.2** Added Legacy MainGroup, SubGroup helpers onto InternalFileModel, also added helper Properties onto the client AppPrefix and PathSeperator
-
-**1.1.1** Added Support for AWS S3 Bucket Storage, upgraded code to .net 7 and .net Standard 2.0, some methods have been marked as Obsolete and have been repointed to newer methods. Older versions are still working, but try and swap.
-
-**1.0.14** Upgraded Bounycastle dependencies.
-
-**1.0.13** If the appSettings / DefaultStorage, it will default to Database.
-
-**1.0.10** Support for indexing existing Box Storage account (still to come FileStore Indexing and >50MB files in Box). New field sizeInBytes for the file.
-
-**1.0.9** Missing Prop in DI / appSettings for default Storage, updating Readme example
-
-**1.0.8** Support for Box Storage (>50MB files not yet supported will be in next version), Migrate File function (keep file references and relocate the binary to new location), default Provider
-
-**1.0.7** Relational Filepath Storage, makes it easier to move UNC shares around
-
-**1.0.6** Versioning, if you via Constructor increment maxVersions the app will store that many latest copies, if you push same file+ext in the same mainGroup, subGroup, it considers same file and will return same fileRef keeping X last versions.
-
-**1.0.5** Upgraded to .net 6 LTS
-
-**1.0.4** Stablity improvements.
-
-**1.0.3** Stablity improvements.
-
-**1.0.2** 'Customer' has been relabelled to 'MainGroup', and 'FileTypeGroup' relabelled to 'SubGroup' for clarity and added functionality to access those. 'FileType' is also now known as 'MimeType' to reflect the data stored.
-
-```
-	Files_GetAllV2(string[] pathTags);
-	Files_GetAllV2(string relationalFilePathAndName);
-```
-
-## Direct Usage
-You can use the client directly as follows, keeping Last 3 versions of the file
-
-```
-    BoxConfig myBoxConfig = new BoxConfig()
-    {
-        EnterpriseID = "123456789",
-        BoxAppSettings = new BoxAppSettings()
-        {
-            ClientID = "exampleid12345",
-            ClientSecret = "examplesecret12345",
-            AppAuth = new BoxAppAuth()
-            {
-                Passphrase = "examplepassphrase12345",
-                PrivateKey = "-----BEGIN ENCRYPTED PRIVATE KEY-----\nEXAMPLEEXAMPLEEXMAPLE\n-----END ENCRYPTED PRIVATE KEY-----\n",
-                PublicKeyID = "abc1234",
-            },
-        },
-		TimeoutInMins = 15,
-    };
-
-	S3Config myS3Config = new S3Config()
-    {
-        AccessKey = "ExampleAccessKey",
-        BucketName = "my-example-bucket-name",
-        Region = "us-west-2",
-        SecretKey = "mysecretkeyinhere",
-    };
-
-	FileSystemConfig myFsConfig = new FileSystemConfig()
-    {
-        RootFolder = @"C:\temp\Files\",
-        StoreFileAsUniqueRef = false,
-    };
-
-	IFileStoreIOClient fileStoreIOClient = new FileStoreIOClient(
-                appPrefix: "MyApp",
-                databaseConnection: "mysqlserver connection string",
-                maxVersions: 3,
-                dbSchema: _dbSchema,
-                defaultFileStore: FileStorageProvider.FileSystem,
-                boxConfig: myBoxConfig,
-                s3Config: myS3Config,
-                fileSystemConfig: myFsConfig);
-	
-	var newFile = await fileStoreIOClient.File_GetAsyncV2("_$23fe627c5a5b410aa6017db308b71077");
-```
-
-## Using Dependency Injection
-The below method steps you through using IServiceCollection registration and injection to your controllers
-
-### FileStoreIOClient settings in **appSettings.json**
-
-Define via appSettings, keeping last 5 versions of file.
-
-```
-"FileStoreIO": {
-	"Database": "Server=.;Database=myDatabase;UID=mySa;PWD=myPassword;",
-	"AppPrefix": "MyAppToScopeTo",               
-	"FilePrefix": "_$",
-	"DatabaseSchema": "filestore",
-	"MaxVersions": 5,
-	"DefaultStorage": "S3",
-	"S3": {
-		"AccessKey": "ExampleAccessKey",
-		"SecretKey": "mysecretkeyinhere+",
-		"Region":  "us-west-2",
-		"BucketName": "my-example-bucket-name"
-		},
-	"Box": {
-		"EnterpriseID": "123456789",
-		"AutoCreateRoot": false,
-		"TimeoutInMins": 15,
-		"BoxAppSettings": {
-			"ClientID": "exampleid12345",
-			"ClientSecret": "examplesecret12345",
-			"AppAuth": {
-					"Passphrase": "examplepassphrase12345",
-					"PrivateKey": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nEXAMPLEEXAMPLEEXMAPLE\n-----END ENCRYPTED PRIVATE KEY-----\n",
-					"PublicKeyID": "abc1234"
-			}
-		}
-	},
-	"FileSystem": {
-		"RootFolder": "c:\\temp\\files\\",
-		"StoreFileAsUniqueRef": false
-	}
-},
-```
- 
-### Registering In **Startup.cs**
-Register the service into the DI 
-```
+```csharp
 public void ConfigureServices(IServiceCollection services)
 {
-	 //Inject FileStoreIOClient provider
-	services.Configure<FileStoreIOConfig>(Configuration.GetSection(FileStoreIOConfig.Section));
-	services.AddSingleton<Netigent.Utils.FileStoreIO.IFileStoreIOClient, FileStoreIOClient>();
+    // Inject FileStoreIOClient provider
+    services.Configure<FileStoreIOConfig>(Configuration.GetSection(FileStoreIOConfig.Section));
+    services.AddSingleton<Netigent.Utils.FileStoreIO.IFileStoreIOClient, FileStoreIOClient>();
 }
 ```
 
 ### Usage in a Controller Example
-Utilising in the controller class, the below should give you a good example of how to use the Library
 
-```
+```csharp
 using Netigent.Examples.UploadApp.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -214,53 +113,156 @@ using System.Threading.Tasks;
 
 namespace Netigent.Examples.UploadApp.Controllers
 {
-	public class HomeController : Controller
-	{
-		public readonly IFileStoreIOClient _ioClient;
+    public class HomeController : Controller
+    {
+        private readonly IFileStoreIOClient _ioClient;
 
-		public HomeController(IFileStoreIOClient fileStoreIOClient)
-		{
-			_ioClient = fileStoreIOClient;
-		}
+        public HomeController(IFileStoreIOClient fileStoreIOClient)
+        {
+            _ioClient = fileStoreIOClient;
+        }
 
-		public async Task<IActionResult> Index()
-		{
-			ViewBag.Message = TempData["Message"];
-			return View(new FileUploadViewModel { Files = await _ioClient.Files_GetAll() });
-		}
+        public async Task<IActionResult> Index()
+        {
+            ViewBag.Message = TempData["Message"];
+            return View(new FileUploadViewModel { Files = await _ioClient.Files_GetAll() });
+        }
 
-		[HttpPost]
-		[ActionName("Upload")]
-		public async Task<IActionResult> Upload(IFormFile selectedFile, string location = "database", string description = "", string customerCode = "", string itemType = "")
-		{
-			var uploadLocation = (location ?? "").Equals("Database", System.StringComparison.CurrentCultureIgnoreCase) ? FileStorageProvider.Database : FileStorageProvider.FileSystem;
-			var uploadedCode = await _ioClient.File_UpsertAsync(selectedFile, uploadLocation, description: description, customerCode, itemType);
-			TempData["Message"] = $"File successfully uploaded to {uploadLocation.ToString()} {uploadedCode}";
+        [HttpPost]
+        [ActionName("Upload")]
+        public async Task<IActionResult> Upload(IFormFile selectedFile, string location = "database", string description = "", string customerCode = "", string itemType = "")
+        {
+            var uploadLocation = (location ?? "").Equals("Database", StringComparison.CurrentCultureIgnoreCase)
+                ? FileStorageProvider.Database
+                : FileStorageProvider.FileSystem;
 
-			//Setting success properties
-			TempData["FileId"] = uploadedCode;
-			TempData["FileLink"] = $"https://localhost:44317/Home/GetFile/{uploadedCode}";
+            var uploadedCode = await _ioClient.File_UpsertAsync(selectedFile, uploadLocation, description: description, customerCode, itemType);
 
-			//In this case you can now for example render dynamic images from FileStoreIOClient
-			//e.g. <img src="@TempData["FileLink"]" style="height: 100px; width: auto;" />
-			
-			return RedirectToAction("Index");
-		}
+            TempData["Message"] = $"File successfully uploaded to {uploadLocation} {uploadedCode}";
 
-		public async Task<IActionResult> GetFile(string id)
-		{
-			var file = await _ioClient.File_Get(id);
-			if (file == null) return null;
+            // Setting success properties
+            TempData["FileId"] = uploadedCode;
+            TempData["FileLink"] = $"https://localhost:44317/Home/GetFile/{uploadedCode}";
 
-			return File(file.Data, file.ContentType, file.Name);
-		}
+            // Example: render dynamic images from FileStoreIOClient
+            // e.g. <img src="@TempData["FileLink"]" style="height: 100px; width: auto;" />
 
-		public async Task<IActionResult> DeleteFile(string id)
-		{
-			var xyz = await something();
-			var fileInfo = await _ioClient.File_DeleteAsync(id);
-			return RedirectToAction("Index");
-		}
-	}
+            return RedirectToAction("Index");
+        }
+
+        public async Task<IActionResult> GetFile(string id)
+        {
+            var file = await _ioClient.File_Get(id);
+            if (file == null) return NotFound();
+
+            return File(file.Data, file.ContentType, file.Name);
+        }
+
+        public async Task<IActionResult> DeleteFile(string id)
+        {
+            // var xyz = await something();  // Remove or replace placeholder
+            var fileInfo = await _ioClient.File_DeleteAsync(id);
+            return RedirectToAction("Index");
+        }
+    }
 }
 ```
+
+## Version History Highlights
+
+**1.4.3**  
+Fixed License link in README.
+
+**1.4.2**  
+Added MimeType helper for SVG = `image/svg+xml` (see changes in 1.4.0).
+
+**1.4.1**  
+Bug fix on absolute paths in FileSystem storage (see changes in 1.4.0).
+
+**1.4.0**  
+- Marked old methods as obsolete:
+  ```csharp
+  List<InternalFileModel> Files_GetAllV2(string[] pathTags, bool recursiveSearch = false);
+  List<InternalFileModel> Files_GetAllV2(string relationalFilePathAndName, bool recursiveSearch = false);
+  ```
+  Use these clearer alternatives instead:
+  ```csharp
+  List<FileStoreItem> Files_GetByFolder(string folderPath, bool includeSubFolders = false);
+  List<FileStoreItem> Files_GetByFileAndFolder(string folderPath, bool includeSubFolders, string fileToFind, bool exactFileMatch);
+  ```
+- Removed `Microsoft.AspNetCore.Http.Features` dependency (Upsert methods for `IFormFile` removed — use `byte[]` directly):
+  ```csharp
+  IFormFile myFile = ...;  // from HttpRequest
+
+  using var dataStream = new MemoryStream();
+  await myFile.CopyToAsync(dataStream);
+  string fileRef = await fileStoreIOClient.File_UpsertAsyncV2("HT/Training/myprocedures.pdf", dataStream.ToArray());
+  ```
+- Renamed models for clarity:  
+  `FileObjectModel` → `FileOutput` (simple output for sending to clients)  
+  `InternalFileModel` → `FileStoreItem` (full record from `FileStoreIndex` table)  
+- `FileStoreIndex` table now uses `Folder` column (`PathTags` deprecated but kept for reference).
+
+**1.3.0**  
+Added support for relocating files:
+```csharp
+Task<ResultModel> File_MoveAsync(string fileRef, string[] pathTags);
+Task<ResultModel> File_MoveAsync(string fileRef, string relationalFilePathAndName);
+```
+
+**1.2.1**  
+Bug fix: Subfile replaced by single Parent. `RecursiveSearch = false` is now default.
+
+**1.2.0**  
+Added recursive flag to `Files_GetAllV2`. Removed obsolete legacy methods.
+
+**1.1.7**  
+Bug fix for `AppPrefix` not populating correctly. Upgraded to .NET 8.0 LTS + package updates.
+
+**1.1.6**  
+Database migration: Include `AppPrefix` in `PathTags` (run this SQL if files "disappeared" after v1.1.5):
+```sql
+UPDATE {schema}.[FileStoreIndex] 
+SET PathTags = '{AppPrefix}/' + PathTags 
+WHERE PathTags NOT LIKE '{AppPrefix}%';
+```
+
+**1.1.5**  
+README updates and stabilization.
+
+**1.1.4**  
+Internal database upgrade.
+
+**1.1.3**  
+Added README.md to NuGet package.
+
+(Older versions omitted for brevity — see commit history for full details.)
+
+## Contributing
+
+Contributions are **very welcome** — from individuals, companies, bug hunters, feature requesters, and documentation helpers alike!
+
+This project uses Apache 2.0 with an explicit patent grant, so companies can contribute safely with mutual patent protection.
+
+How to contribute:
+1. Fork https://github.com/netigent/file-store-io
+2. Create a branch: `git checkout -b feature/my-cool-change`
+3. Make your changes + add tests if possible
+4. Push and open a Pull Request
+
+We especially appreciate:
+- Support for new storage providers
+- Performance improvements
+- Better error handling / logging
+- Documentation / examples
+- Bug fixes
+
+Open an issue first for big changes or questions.  
+Thanks in advance — your help makes this library better for everyone!
+
+## Questions / Issues
+
+Found a bug? Have a feature idea?  
+→ Open an issue here: https://github.com/netigent/file-store-io/issues
+
+Enjoy using FileStoreIOClient!

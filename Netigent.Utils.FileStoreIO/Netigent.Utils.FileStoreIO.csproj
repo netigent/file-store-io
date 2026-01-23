@@ -1,14 +1,29 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Version>1.4.2</Version>
+		<Version>1.4.3</Version>
 		<TargetFrameworks>net10.0;net9.0;net8.0;netstandard2.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<LangVersion>default</LangVersion>
 		<Nullable>enable</Nullable>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 		<!--<WarningsAsErrors>CS8600;CS8602;CS8603</WarningsAsErrors>-->
+
+		<!-- License: Switch to Apache 2.0 -->
+		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+		<PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+
+		<!-- Package metadata for NuGet.org / discoverability -->
+		<Authors>Karl Cinnamond</Authors>
+		<Company>Netigent</Company>
+		<Copyright>Copyright © $([System.DateTime]::Now.Year) Karl Cinnamond / Netigent</Copyright>
+		<Description>A flexible .NET file storage abstraction layer supporting Database, FileSystem, UNC, AWS S3, and Box with a Unified API, unique fileRefs with versioning, and seamless provider migration. Licensed under Apache 2.0 with explicit patent grant – full commercial use permitted, no warranties (use at own risk), contributions encouraged!</Description>
+		<PackageProjectUrl>https://github.com/netigent/file-store-io</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/netigent/file-store-io.git</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>file-storage;aws-s3;s3;database-storage;box;unc;filestore;dotnet;nuget;file-upload;file-retrieval;versioning</PackageTags>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageReleaseNotes>Switched license to Apache 2.0 (explicit patent grant, stronger disclaimers). See README for full changelog and contribution guidelines.</PackageReleaseNotes>
 	</PropertyGroup>
 
 	<ItemGroup>
