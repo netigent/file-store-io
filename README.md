@@ -169,6 +169,8 @@ namespace Netigent.Examples.UploadApp.Controllers
 ```
 
 ## Version History Highlights
+**1.4.4**  
+Fixed License link in README.
 
 **1.4.3**  
 Fixed License link in README.
